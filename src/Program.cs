@@ -80,7 +80,7 @@ namespace WirelessBatteryGuard {
         }
         string BuildReport() {
             var now=DateTimeOffset.UtcNow;
-            return "WirelessBatteryGuard 0.1.0 · "+DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
+            return "WirelessBatteryGuard "+System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(3)+" · "+DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
                 string.Join(Environment.NewLine,readings.Select(r=>r.ToString()+" · "+r.ObservedUtc.ToLocalTime().ToString("HH:mm")+(r.IsFresh(now,settings.FreshnessMinutes)?"":" · 過期／無效，暫不通知")))+Environment.NewLine+string.Join(Environment.NewLine,notes);
         }
         void ShowPopup(string heading,string detail,bool sound) {

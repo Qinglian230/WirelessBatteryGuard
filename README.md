@@ -72,7 +72,7 @@ This project uses protocol descriptions from [Logitech's HID++ documentation](ht
 
 ## Development and releases
 
-GitHub Actions builds and runs the checks on Windows. A pushed `v*` tag builds a prerelease ZIP and publishes checksums. See [release instructions](docs/RELEASING.md).
+GitHub Actions builds and runs the checks on Windows. [CHANGELOG](CHANGELOG.md) keeps the cumulative history, and `releases/<version>.md` keeps each version's notes. `VERSION` controls executable and package versions. The **Publish version** workflow creates a separate GitHub Release with its ZIP, checksum and source tag, and refuses to overwrite an existing version. See [release instructions](docs/RELEASING.md).
 
 Help expand the verified device list by reporting your exact model, connection and source. See the device compatibility issue template; do not attach raw databases, serial numbers, full device paths or account information.
 

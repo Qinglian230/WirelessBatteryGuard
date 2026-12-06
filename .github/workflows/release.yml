@@ -1,13 +1,21 @@
-name: Preview release
+name: Publish version
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Preview version tag (for example v0.1.0)'
+        description: 'Must match VERSION exactly (for example v0.1.0)'
         required: true
         default: v0.1.0
+      prerelease:
+        description: 'Mark this version as a preview'
+        type: boolean
+        required: true
+        default: true
+concurrency:
+  group: version-publishing
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
@@ -17,22 +25,36 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Validate version
         shell: powershell
         env:
           REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
-          if ($env:REQUESTED_TAG -notmatch '^v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?$') { throw 'Invalid release tag' }
+          .\validate-release.ps1 -Tag $env:REQUESTED_TAG
+          $existing = git tag --list $env:REQUESTED_TAG
+          if ($existing) {
+            $target = git rev-parse "$($env:REQUESTED_TAG)^{commit}"
+            if ($LASTEXITCODE -ne 0 -or $target -ne $env:GITHUB_SHA) { throw 'Existing tag points at different code. Never move a released version tag.' }
+          }
           "RELEASE_TAG=$env:REQUESTED_TAG" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Compile, test and package
         shell: powershell
         run: |
           .\build.ps1 -Test
-          .\package.ps1 -Version $env:RELEASE_TAG.Substring(1)
-      - name: Publish prerelease with checksums
+          .\package.ps1
+      - name: Publish version without replacing old releases
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
+          IS_PRERELEASE: ${{ github.event_name == 'push' || inputs.prerelease }}
         run: |
-          gh release create $env:RELEASE_TAG ./dist/* --target $env:GITHUB_SHA --prerelease --title "WirelessBatteryGuard $env:RELEASE_TAG (preview)" --notes-file RELEASE_NOTES.md
+          $published = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot verify existing release history; publishing stopped.' }
+          if ($published -contains $env:RELEASE_TAG) { throw 'This version was already published. Prepare a new version instead of overwriting history.' }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $flags = @()
+          if ($env:IS_PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          gh release create $env:RELEASE_TAG ./dist/* --target $env:GITHUB_SHA @flags --title "WirelessBatteryGuard $env:RELEASE_TAG" --notes-file "releases/$version.md"
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed; inspect for an existing tag/release before retrying.' }

@@ -45,6 +45,17 @@ G HUB 快取不一定能確認目前是否連線或充電；只視為「最近�
 
 設定與最近狀態儲存在 `%LOCALAPPDATA%\WirelessBatteryGuard`。取消自動啟動：系統匣「設定」取消勾選；退出後即可移除程式資料夾。若要清除個人設定，可自行刪除上述 LocalAppData 資料夾。
 
+## 版本紀錄與發布
+
+- [CHANGELOG.md](CHANGELOG.md)：所有版本的累積更新紀錄，尚未發布的變更放在 Unreleased。
+- `releases/版本號.md`：每一版各自的更新說明，舊版不覆寫。
+- [GitHub Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases)：正式發布後，每版都有獨立 ZIP、SHA-256 校驗碼及對應程式碼標籤。
+- `VERSION` 統一管理版本號，避免程式顯示版本與下載檔名不一致。
+
+下次先準備實際更新內容，執行 `prepare-release.ps1 -Version 0.1.1 -NotesFile 更新說明檔路徑`，檢查、建置並提交後，到 GitHub **Actions → Publish version → Run workflow**，輸入相同版本的 `v0.1.1`。流程會拒絕覆寫已發布版本；舊版仍可從 Releases 查閱與下載。
+
+目前 0.1.0 紀錄的是原始碼預覽版，需成功執行發布流程後，才會有 GitHub Release 下載。完整步驟見 [發布說明](docs/RELEASING.md)。
+
 ## 協助測試
 
 請使用 GitHub 的裝置相容性回報範本，提供型號、連線方式、顯示電量、充電／斷線行為。不要上傳原始 G HUB 資料庫、序號、完整 HID 路徑或帳號資料。模擬測試通過不等於實體裝置已驗證。
