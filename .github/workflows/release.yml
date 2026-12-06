@@ -1,0 +1,38 @@
+name: Preview release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Preview version tag (for example v0.1.0)'
+        required: true
+        default: v0.1.0
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate version
+        shell: powershell
+        env:
+          REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if ($env:REQUESTED_TAG -notmatch '^v\d+\.\d+\.\d+(?:-[a-zA-Z0-9.]+)?$') { throw 'Invalid release tag' }
+          "RELEASE_TAG=$env:REQUESTED_TAG" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Compile, test and package
+        shell: powershell
+        run: |
+          .\build.ps1 -Test
+          .\package.ps1 -Version $env:RELEASE_TAG.Substring(1)
+      - name: Publish prerelease with checksums
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:RELEASE_TAG ./dist/* --target $env:GITHUB_SHA --prerelease --title "WirelessBatteryGuard $env:RELEASE_TAG (preview)" --notes-file RELEASE_NOTES.md
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed; inspect for an existing tag/release before retrying.' }

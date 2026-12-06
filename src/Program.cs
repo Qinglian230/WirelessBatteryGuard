@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Web.Script.Serialization;
+using System.Windows.Forms;
+using Windows.Gaming.Input;
+using Microsoft.Win32;
+
+namespace WirelessBatteryGuard {
+    internal static class Program {
+        [STAThread] static void Main(string[] args) {
+            Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+            Gamepad.GamepadAdded+=delegate(object sender,Gamepad pad){};
+            Settings settings;
+            try {settings=Settings.Load();} catch(Exception ex) {MessageBox.Show("設定檔無法載入："+ex.Message+"\n請修正 "+Settings.FilePath,"WirelessBatteryGuard");return;}
+            if(args.Contains("--preview")) {Application.Run(new NotificationPopup("測試：裝置低電量","半透明提示 · 不搶焦點、不攔截點擊\n這是測試，不是實際電量。",settings,false));return;}
+            bool probe=args.Contains("--probe");bool owned=true;
+            using(var mutex=new Mutex(true,"Local\\WirelessBatteryGuard",out owned)) {
+                if(!probe && !owned) return;
+                using(var context=new MonitorContext(settings,probe,args)) Application.Run(context);
+            }
+        }
+    }
+    internal sealed class MonitorContext : ApplicationContext {
+        readonly NotifyIcon tray;
+        readonly System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer();
+        readonly AlertPolicy policy=new AlertPolicy();
+        readonly Settings settings;
+        readonly bool probe;
+        readonly string[] args;
+        bool busy,exiting;
+        List<BatteryReading> readings=new List<BatteryReading>();
+        List<string> notes=new List<string>();
+        NotificationPopup popup;
+        public MonitorContext(Settings settings,bool probe,string[] args) {
+            this.settings=settings;this.probe=probe;this.args=args;
+            if(!probe) {
+                tray=new NotifyIcon{Text="WirelessBatteryGuard · 電量提醒",Icon=System.Drawing.SystemIcons.Information,Visible=true};
+                var menu=new ContextMenuStrip();
+                menu.Items.Add("查看裝置電量",null,delegate {ShowStatus();});
+                menu.Items.Add("立即重新讀取",null,async delegate {await Poll();});
+                menu.Items.Add("設定",null,delegate {using(var dialog=new SettingsForm(settings)) dialog.ShowDialog();timer.Interval=settings.PollSeconds*1000;});
+                menu.Items.Add("無聲預覽通知",null,delegate {ShowPopup("測試：裝置低電量","這是測試，不是實際電量。\n半透明提示 · 不搶焦點、不攔截點擊",false);});
+                menu.Items.Add("結束",null,delegate {ExitThread();});
+                tray.ContextMenuStrip=menu;tray.DoubleClick+=delegate {ShowStatus();};
+            }
+            timer.Interval=2000;
+            timer.Tick+=async delegate {timer.Interval=settings.PollSeconds*1000;await Poll();};timer.Start();
+        }
+        async Task Poll() {
+            if(busy || exiting) return;busy=true;
+            try {
+                var providers=new List<IBatteryProvider>();if(settings.DirectHidEnabled) providers.Add(new LogitechHidProvider());providers.Add(new GHubProvider());if(settings.XboxEnabled) providers.Add(new XboxProvider());
+                var results=await Task.Run(()=>providers.Select(p=> {try{return p.Read();}catch(Exception ex){var failure=new ProviderResult();failure.Notes.Add(p.Name+": "+ex.Message);return failure;}}).ToList());
+                if(exiting) return;
+                readings=ReadingMerger.Merge(results.SelectMany(r=>r.Readings));notes=results.SelectMany(r=>r.Notes).ToList();
+                Directory.CreateDirectory(Settings.DataDirectory);
+                string report=BuildReport();
+                File.WriteAllText(Path.Combine(Settings.DataDirectory,"status.txt"),report);
+                if(probe) {
+                    int output=Array.IndexOf(args,"--output");
+                    if(output>=0 && output+1<args.Length) File.WriteAllText(Path.GetFullPath(args[output+1]),report);
+                    ExitThread();return;
+                }
+                var decisions=policy.Evaluate(readings,settings,DateTimeOffset.UtcNow);
+                if(decisions.Count>0) {
+                    string title=decisions.Count==1 ? decisions[0].Reading.Name+" 電量過低" : decisions.Count+" 個裝置電量過低";
+                    string detail=string.Join("\n",decisions.Take(2).Select(d=>d.Reading.Name+" · "+d.Reading.Percent.Value.ToString("0.#")+"%"));
+                    if(decisions.Count>2) detail+="（另 "+(decisions.Count-2)+" 個）";
+                    ShowPopup(title,detail,decisions.Any(d=>d.PlaySound));
+                }
+            } catch(Exception ex) {
+                notes=new List<string>{"讀取失敗："+ex.Message};
+                if(probe) {int output=Array.IndexOf(args,"--output");if(output>=0 && output+1<args.Length) File.WriteAllText(args[output+1],"ERROR: "+ex.Message);ExitThread();}
+            } finally {busy=false;}
+        }
+        string BuildReport() {
+            var now=DateTimeOffset.UtcNow;
+            return "WirelessBatteryGuard 0.1.0 · "+DateTimeOffset.Now.ToString("yyyy-MM-dd HH:mm:ss zzz")+Environment.NewLine+
+                string.Join(Environment.NewLine,readings.Select(r=>r.ToString()+" · "+r.ObservedUtc.ToLocalTime().ToString("HH:mm")+(r.IsFresh(now,settings.FreshnessMinutes)?"":" · 過期／無效，暫不通知")))+Environment.NewLine+string.Join(Environment.NewLine,notes);
+        }
+        void ShowPopup(string heading,string detail,bool sound) {
+            if(popup!=null) popup.Close();
+            popup=new NotificationPopup(heading,detail,settings,sound);popup.FormClosed+=delegate{popup=null;};popup.Show();
+        }
+        void ShowStatus() {
+            var form=new Form{Text="WirelessBatteryGuard · 裝置電量",Width=820,Height=420,StartPosition=FormStartPosition.CenterScreen};
+            var text=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Both,Text=BuildReport(),Font=new System.Drawing.Font("Microsoft JhengHei",11)};
+            form.Controls.Add(text);form.Show();
+        }
+        protected override void ExitThreadCore() {exiting=true;timer.Stop();if(popup!=null) popup.Close();if(tray!=null){tray.Visible=false;tray.Dispose();}base.ExitThreadCore();}
+        protected override void Dispose(bool disposing) {if(disposing) timer.Dispose();base.Dispose(disposing);}
+    }
+    internal sealed class SettingsForm : Form {
+        const string RunKey="Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+        public SettingsForm(Settings settings) {
+            Text="WirelessBatteryGuard 設定";Width=440;Height=420;StartPosition=FormStartPosition.CenterScreen;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;
+            var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,Padding=new Padding(16)};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));
+            var threshold=Number(layout,"提醒電量（%）",settings.ThresholdPercent,1,99);
+            var duration=Number(layout,"提示顯示秒數",settings.PopupSeconds,2,60);
+            var alpha=Number(layout,"背景不透明度（40–255）",settings.BackgroundAlpha,40,255);
+            var repeat=Number(layout,"無聲重複提醒（分鐘）",settings.ReminderMinutes,1,1440);
+            var sound=Check(layout,"首次提醒播放一聲",settings.SoundEnabled);
+            var direct=Check(layout,"直接讀取 Logitech HID++",settings.DirectHidEnabled);
+            var xbox=Check(layout,"讀取 Xbox／Windows 搖桿",settings.XboxEnabled);
+            bool startup;using(var key=Registry.CurrentUser.OpenSubKey(RunKey)) startup=key!=null && key.GetValue("WirelessBatteryGuard")!=null;
+            var start=Check(layout,"登入 Windows 後自動啟動",startup);
+            var save=new Button{Text="儲存",AutoSize=true};layout.Controls.Add(save);
+            save.Click+=delegate {
+                try {
+                    settings.ThresholdPercent=(int)threshold.Value;settings.PopupSeconds=(int)duration.Value;settings.BackgroundAlpha=(int)alpha.Value;settings.ReminderMinutes=(int)repeat.Value;settings.SoundEnabled=sound.Checked;settings.DirectHidEnabled=direct.Checked;settings.XboxEnabled=xbox.Checked;
+                    settings.Save();using(var key=Registry.CurrentUser.CreateSubKey(RunKey)) {if(start.Checked) key.SetValue("WirelessBatteryGuard","\""+Application.ExecutablePath+"\"");else key.DeleteValue("WirelessBatteryGuard",false);}Close();
+                }catch(Exception ex){MessageBox.Show("無法儲存："+ex.Message);}
+            };
+            Controls.Add(layout);
+        }
+        static NumericUpDown Number(TableLayoutPanel layout,string title,int value,int min,int max) {layout.Controls.Add(new Label{Text=title,AutoSize=true,Padding=new Padding(0,5,0,0)});var input=new NumericUpDown{Minimum=min,Maximum=max,Value=value,Width=100};layout.Controls.Add(input);return input;}
+        static CheckBox Check(TableLayoutPanel layout,string title,bool value) {var checkbox=new CheckBox{Text=title,Checked=value,AutoSize=true};layout.Controls.Add(checkbox);layout.SetColumnSpan(checkbox,2);return checkbox;}
+    }
+}

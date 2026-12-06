@@ -1,0 +1,26 @@
+name: Bug report
+description: Report an app or notification problem
+body:
+  - type: input
+    id: version
+    attributes:
+      label: App and Windows version
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: sanitized-details
+    attributes:
+      label: Sanitized details
+      description: Do not attach raw G HUB databases, full device paths, serial numbers or account information.

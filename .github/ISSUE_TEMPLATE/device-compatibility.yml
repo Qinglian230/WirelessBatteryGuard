@@ -1,0 +1,46 @@
+name: Device compatibility report
+description: Help verify a Logitech model and connection type
+title: '[Device] Model / connection'
+body:
+  - type: markdown
+    attributes:
+      value: 'Please do not attach raw databases, full HID paths, serial numbers or account information. Review any diagnostic report before sharing.'
+  - type: input
+    id: model
+    attributes:
+      label: Exact device model
+      placeholder: G502 X PLUS
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options: [LIGHTSPEED receiver, Unifying receiver, Bolt receiver, Bluetooth, USB cable, Other]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App and Windows version
+    validations:
+      required: true
+  - type: textarea
+    id: observations
+    attributes:
+      label: Reading and source
+      description: Battery percent, source (HID++ feature or G HUB), and whether the value agrees with the vendor app.
+    validations:
+      required: true
+  - type: textarea
+    id: lifecycle
+    attributes:
+      label: Charging, sleep and disconnect behavior
+      description: Which states were tested? Please distinguish observed results from assumptions.
+  - type: checkboxes
+    id: report-check
+    attributes:
+      label: Report privacy
+      options:
+        - label: I removed personal information, serial numbers, full device paths and raw databases.
+          required: true
