@@ -18,11 +18,23 @@ namespace WirelessBatteryGuard {
             Settings settings;
             try {settings=Settings.Load();} catch(Exception ex) {MessageBox.Show("設定檔無法載入："+ex.Message+"\n請修正 "+Settings.FilePath,"WirelessBatteryGuard");return;}
             if(args.Contains("--preview")) {Application.Run(new NotificationPopup("測試：裝置低電量","半透明提示 · 不搶焦點、不攔截點擊\n這是測試，不是實際電量。",settings,false));return;}
+            if(args.Contains("--test-alert")) {
+                NotificationPopup testPopup=null;
+                using(var form=new SimulationForm(settings,delegate(List<AlertDecision> decisions) {
+                    if(testPopup!=null) testPopup.Close();
+                    testPopup=CreateTestPopup(decisions,settings);testPopup.FormClosed+=delegate{testPopup=null;};testPopup.Show();
+                })) Application.Run(form);
+                if(testPopup!=null) testPopup.Close();return;
+            }
             bool probe=args.Contains("--probe");bool owned=true;
             using(var mutex=new Mutex(true,"Local\\WirelessBatteryGuard",out owned)) {
                 if(!probe && !owned) return;
                 using(var context=new MonitorContext(settings,probe,args)) Application.Run(context);
             }
+        }
+        internal static NotificationPopup CreateTestPopup(List<AlertDecision> decisions,Settings settings) {
+            string detail=string.Join(" / ",decisions.Select(d=>d.Reading.Name+" "+d.Reading.Percent.Value.ToString("0")+"%"))+"\n模擬資料，不是實際電量。";
+            return new NotificationPopup("【測試】低電量提醒",detail,settings,settings.SoundEnabled && decisions.Any(d=>d.PlaySound));
         }
     }
     internal sealed class MonitorContext : ApplicationContext {
@@ -36,6 +48,8 @@ namespace WirelessBatteryGuard {
         List<BatteryReading> readings=new List<BatteryReading>();
         List<string> notes=new List<string>();
         NotificationPopup popup;
+        SimulationForm simulation;
+        NotificationPopup simulationPopup;
         public MonitorContext(Settings settings,bool probe,string[] args) {
             this.settings=settings;this.probe=probe;this.args=args;
             if(!probe) {
@@ -45,6 +59,7 @@ namespace WirelessBatteryGuard {
                 menu.Items.Add("立即重新讀取",null,async delegate {await Poll();});
                 menu.Items.Add("設定",null,delegate {using(var dialog=new SettingsForm(settings)) dialog.ShowDialog();timer.Interval=settings.PollSeconds*1000;});
                 menu.Items.Add("無聲預覽通知",null,delegate {ShowPopup("測試：裝置低電量","這是測試，不是實際電量。\n半透明提示 · 不搶焦點、不攔截點擊",false);});
+                menu.Items.Add("模擬低電量測試…",null,delegate {ShowSimulation();});
                 menu.Items.Add("結束",null,delegate {ExitThread();});
                 tray.ContextMenuStrip=menu;tray.DoubleClick+=delegate {ShowStatus();};
             }
@@ -92,7 +107,15 @@ namespace WirelessBatteryGuard {
             var text=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Both,Text=BuildReport(),Font=new System.Drawing.Font("Microsoft JhengHei",11)};
             form.Controls.Add(text);form.Show();
         }
-        protected override void ExitThreadCore() {exiting=true;timer.Stop();if(popup!=null) popup.Close();if(tray!=null){tray.Visible=false;tray.Dispose();}base.ExitThreadCore();}
+        void ShowSimulation() {
+            if(simulation!=null) {simulation.Activate();return;}
+            simulation=new SimulationForm(settings,delegate(List<AlertDecision> decisions){
+                if(simulationPopup!=null) simulationPopup.Close();
+                simulationPopup=Program.CreateTestPopup(decisions,settings);simulationPopup.FormClosed+=delegate{simulationPopup=null;};simulationPopup.Show();
+            });
+            simulation.FormClosed+=delegate{simulation=null;if(simulationPopup!=null) simulationPopup.Close();};simulation.Show();
+        }
+        protected override void ExitThreadCore() {exiting=true;timer.Stop();if(simulation!=null) simulation.Close();if(popup!=null) popup.Close();if(tray!=null){tray.Visible=false;tray.Dispose();}base.ExitThreadCore();}
         protected override void Dispose(bool disposing) {if(disposing) timer.Dispose();base.Dispose(disposing);}
     }
     internal sealed class SettingsForm : Form {

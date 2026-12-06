@@ -49,6 +49,26 @@ class GuardTests {
             var direct=Reading("physical-1",42);direct.Name="G502 X PLUS";direct.Source="HID++ 1004";
             var second=Reading("physical-2",80);second.Name=direct.Name;second.Source=direct.Source;
             Check(ReadingMerger.Merge(cached.Concat(new[]{direct,second})).Count==3,"G HUB fallback deduplicated while identical physical models remain separate");
+            var simulationSettings=new Settings();var simulation=new SimulationSession(simulationSettings,Now);
+            Check(simulation.Run(50,false,false,false).Count==0,"simulation above threshold does not notify");
+            Check(simulation.Run(10,false,false,false).Single().PlaySound,"simulation exercises real first-alert policy");
+            Check(simulation.Run(10,false,false,false).Count==0,"simulation preserves cooldown between submissions");
+            simulation.AdvanceToReminder();
+            Check(!simulation.Run(10,false,false,false).Single().PlaySound,"simulation fast-forward produces a silent reminder without wall-clock wait");
+            simulation.Reset();
+            Check(simulation.Run(5,false,false,true).Count==2,"simulation supports independent mouse and keyboard");
+            simulation.Reset();
+            Check(simulation.Run(5,true,false,false).Count==0 && simulation.Run(5,false,true,false).Count==0,"charging and stale simulations suppress notifications");
+            simulation.Reset();simulation.Muted=true;
+            var muted=simulation.Run(5,false,false,false).Single();
+            Check(!muted.PlaySound && muted.Reading.Id.StartsWith("simulation:") && muted.Reading.Source=="模擬測試","test mute and identifiers stay isolated");
+            simulation.Muted=false;simulation.Reset();
+            Check(simulation.Run(5,false,false,false).Single().PlaySound,"simulation reset re-enables first sound");
+            var livePolicy=new AlertPolicy();livePolicy.Evaluate(new[]{Reading("live",5)},simulationSettings,Now);
+            simulation.Reset();simulation.Run(5,false,false,false);
+            Check(!livePolicy.Evaluate(new[]{Reading("live",5)},simulationSettings,Now.AddMinutes(5)).Single().PlaySound,"simulation never resets real notification history");
+            var snapshot=new SimulationSession(simulationSettings,Now);simulationSettings.ThresholdPercent=20;
+            Check(snapshot.Run(15,false,false,false).Count==0 && simulationSettings.ThresholdPercent==20,"simulation snapshots threshold without mutating user settings");
             Console.WriteLine("All "+passed+" checks passed.");
         } catch(Exception ex) {Console.Error.WriteLine(ex);Environment.ExitCode=1;}
     }

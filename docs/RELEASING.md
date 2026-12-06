@@ -24,7 +24,7 @@ Write the actual changes and remaining limitations into a local notes file, then
 ## Publish and retain history
 
 1. Publish the reviewed source commit to `main` and wait for **Build and test** to pass. Keep private data, raw databases and local reports out of git.
-2. In GitHub, open **Actions → Publish version → Run workflow** on `main`. Enter the tag matching VERSION and choose whether it is a preview. A tag push also triggers the workflow and defaults to preview status.
+2. In GitHub, open **Actions → Publish version → Run workflow** on `main`. Leave the tag blank to read VERSION automatically, or enter the exact matching tag; choose whether it is a preview. A tag push also triggers the workflow and defaults to preview status.
 3. The workflow validates VERSION, the dated changelog entry and archived release notes. An existing tag must point at the selected source commit. It rebuilds, tests and packages the app.
 4. A new GitHub Release gets the version-specific ZIP, SHA-256 checksum and notes. An already-published version is rejected. Never delete/reuse a released tag or replace its binary; issue a higher version for fixes.
 5. Verify the assets and state hardware-test limits. Older Releases retain their own downloads, notes and source tags; users can download an older version separately. Settings are shared by default, so back up settings before testing a downgrade across incompatible future formats.

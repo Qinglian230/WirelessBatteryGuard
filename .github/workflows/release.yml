@@ -5,9 +5,8 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Must match VERSION exactly (for example v0.1.0)'
-        required: true
-        default: v0.1.0
+        description: 'Optional: matching v<version> tag; leave blank to read VERSION'
+        required: false
       prerelease:
         description: 'Mark this version as a preview'
         type: boolean
@@ -30,8 +29,9 @@ jobs:
       - name: Validate version
         shell: powershell
         env:
-          REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
+          REQUESTED_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
         run: |
+          if (-not $env:REQUESTED_TAG) { $env:REQUESTED_TAG = 'v' + (Get-Content -LiteralPath VERSION -Raw).Trim() }
           .\validate-release.ps1 -Tag $env:REQUESTED_TAG
           $existing = git tag --list $env:REQUESTED_TAG
           if ($existing) {

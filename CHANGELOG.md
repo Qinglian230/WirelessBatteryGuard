@@ -5,6 +5,24 @@ Source preparation dates are not proof that a GitHub Release or tag exists; the 
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-07
+
+### Added
+- Interactive tray-menu simulation for configurable low battery, charging, stale reports and multiple devices, without hardware or battery discharge.
+- A test-only fast-forward button to check silent follow-up reminders instantly.
+- Explicit test labels, a test sound switch and standalone --test-alert entry point.
+- Ten simulation checks verifying cooldowns, isolation from live monitoring and settings snapshots.
+
+### Version history
+- Single-source VERSION for executable metadata, displayed version and ZIP packages.
+- Permanent per-version notes, cumulative changelog and safe release validation with six version-history checks.
+- Publishing reads VERSION automatically when the tag field is blank and refuses to replace published versions.
+
+### Validation and limitations
+- Local policy/protocol/simulation and versioning checks passed. Test notifications do not prove device compatibility.
+- G502 X PLUS direct battery read remains hardware-tested; other models and real low-battery discharge remain pending.
+- Preview build; no digital signature. See compatibility documentation for unsupported protocols.
+
 ### Changed
 - Centralized version numbers in VERSION; executable metadata, displayed version and packages now share the same source.
 - Added version preparation/validation scripts and permanent per-version notes.

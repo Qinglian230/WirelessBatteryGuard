@@ -4,7 +4,7 @@ A small Windows tray app for wireless-device battery alerts. Logitech first, wit
 
 [繁體中文說明](README.zh-TW.md) · [Compatibility](docs/COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md)
 
-**Early preview (v0.1.0): this is not universal Logitech support.** Only the device/transport combinations listed as tested have been verified on hardware.
+**Early preview (v0.1.1): this is not universal Logitech support.** Only the device/transport combinations listed as tested have been verified on hardware.
 
 ## What it does
 
@@ -25,6 +25,17 @@ Requirements: **Windows 10/11 x64, .NET Framework 4.8**. This release is unsigne
 Look in the hidden system-tray icons for the app. Double-click its icon to see readings and source health. Startup is opt-in in Settings; keep the extracted directory in a stable location if you enable it.
 
 For visual alerts over games, use borderless/windowed mode. Exclusive fullscreen may cover desktop overlays. Sound follows the Windows default playback device and volume.
+
+## Test notifications without draining a battery
+
+Right-click the tray icon and choose **模擬低電量測試…** (Simulate low battery). No device is required. You can also run `WirelessBatteryGuard.exe --test-alert` directly to open only the test window.
+
+1. Leave the simulated battery at the current threshold and click **送出模擬電量**. A popup marked **【測試】** appears; the first notification plays one sound if sound is enabled. Uncheck the sound option for a silent test.
+2. Click **跳到下次提醒** to advance only the simulation's clock. The next popup is silent; there is no need to wait five minutes.
+3. Try a higher percentage, **模擬充電中** (charging) or **模擬資料過期** (stale data). The result panel explains why no popup is triggered.
+4. Enable **同時測試滑鼠＋鍵盤** for a multi-device test, or click **重新開始測試** to reset the simulated first-alert history.
+
+Simulation uses the real alert policy with a separate in-memory state. It never changes device battery reports, saved settings or live alert history. It validates notifications and policy, not a particular device's hardware compatibility. Closing the test window ends the simulation. The `--test-alert` standalone process does not run hardware monitoring; exit it and launch the app normally to monitor devices.
 
 ## Compatibility at a glance
 
