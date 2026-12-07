@@ -24,11 +24,11 @@ Write the actual changes and remaining limitations into a local notes file, then
 ## Publish and retain history
 
 1. Publish the reviewed source commit to `main` and wait for **Build and test** to pass. Keep private data, raw databases and local reports out of git.
-2. In GitHub, open **Actions → Publish version → Run workflow** on `main`. Leave the tag blank to read VERSION automatically, or enter the exact matching tag; choose whether it is a preview. A tag push also triggers the workflow and defaults to preview status.
+2. Run `./request-release.ps1` (preview by default), then review, commit and push `releases/publish-request.json` to `main`. Changing this explicit request file starts **Publish version**; normal source-only pushes do not publish. Use `-Prerelease:$false` for a stable release. Alternatively open **Actions → Publish version → Run workflow** on `main`, or push a matching `v*` tag.
 3. The workflow validates VERSION, the dated changelog entry and archived release notes. An existing tag must point at the selected source commit. It rebuilds, tests and packages the app.
 4. A new GitHub Release gets the version-specific ZIP, SHA-256 checksum and notes. An already-published version is rejected. Never delete/reuse a released tag or replace its binary; issue a higher version for fixes.
 5. Verify the assets and state hardware-test limits. Older Releases retain their own downloads, notes and source tags; users can download an older version separately. Settings are shared by default, so back up settings before testing a downgrade across incompatible future formats.
 
-The initial v0.1.0 history entry records a public **source preview**. Until its publishing workflow is run successfully, it does not imply a downloadable GitHub Release/tag exists.
+The initial v0.1.0 history entry records a public **source preview**, not a GitHub Release. Successful publishing creates a separate Release and tag for the requested version. Check the Releases page and the workflow result before announcing a download.
 
 The app is unsigned. CI build artifacts are temporary and require GitHub sign-in; do not use those as permanent version history. GitHub Releases are the public download archive. Local `artifacts` and `dist` are rebuildable outputs and are not the authoritative published history.

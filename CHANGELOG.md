@@ -5,6 +5,9 @@ Source preparation dates are not proof that a GitHub Release or tag exists; the 
 
 ## [Unreleased]
 
+### Changed
+- Added an explicit publish-request file trigger so reviewed releases can be published through source control without requiring a manual browser workflow dispatch.
+
 ## [0.1.1] - 2026-12-07
 
 ### Added

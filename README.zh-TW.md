@@ -65,7 +65,7 @@ G HUB 快取不一定能確認目前是否連線或充電；只視為「最近�
 - [GitHub Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases)：正式發布後，每版都有獨立 ZIP、SHA-256 校驗碼及對應程式碼標籤。
 - `VERSION` 統一管理版本號，避免程式顯示版本與下載檔名不一致。
 
-下次先準備實際更新內容，執行 `prepare-release.ps1 -Version 0.1.1 -NotesFile 更新說明檔路徑`，檢查、建置並提交後，到 GitHub **Actions → Publish version → Run workflow**，輸入相同版本的 `v0.1.1`。流程會拒絕覆寫已發布版本；舊版仍可從 Releases 查閱與下載。
+下次先準備實際更新內容，執行 `prepare-release.ps1 -Version 0.1.2 -NotesFile 更新說明檔路徑`，檢查並建置。再執行 `request-release.ps1`，將產生的 `releases/publish-request.json` 提交並推送到 main，GitHub 就會建置、測試並發布下載。也可用 **Actions → Publish version → Run workflow**。流程會拒絕覆寫已發布版本；舊版仍可從 Releases 查閱與下載。
 
 目前 0.1.0 紀錄的是原始碼預覽版，需成功執行發布流程後，才會有 GitHub Release 下載。完整步驟見 [發布說明](docs/RELEASING.md)。
 

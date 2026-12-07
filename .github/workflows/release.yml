@@ -1,7 +1,9 @@
 name: Publish version
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    paths: ['releases/publish-request.json']
   workflow_dispatch:
     inputs:
       tag:
@@ -30,7 +32,15 @@ jobs:
         shell: powershell
         env:
           REQUESTED_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          DEFAULT_PREVIEW: ${{ github.event_name == 'push' || inputs.prerelease }}
         run: |
+          $preview = $env:DEFAULT_PREVIEW -eq 'true'
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF -eq 'refs/heads/main') {
+            $request = Get-Content -LiteralPath releases/publish-request.json -Raw | ConvertFrom-Json
+            if ($request.version -isnot [string] -or $request.prerelease -isnot [bool]) { throw 'Invalid publish request: version string and prerelease boolean are required.' }
+            $env:REQUESTED_TAG = 'v' + $request.version
+            $preview = $request.prerelease
+          }
           if (-not $env:REQUESTED_TAG) { $env:REQUESTED_TAG = 'v' + (Get-Content -LiteralPath VERSION -Raw).Trim() }
           .\validate-release.ps1 -Tag $env:REQUESTED_TAG
           $existing = git tag --list $env:REQUESTED_TAG
@@ -39,6 +49,7 @@ jobs:
             if ($LASTEXITCODE -ne 0 -or $target -ne $env:GITHUB_SHA) { throw 'Existing tag points at different code. Never move a released version tag.' }
           }
           "RELEASE_TAG=$env:REQUESTED_TAG" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "RELEASE_PREVIEW=$($preview.ToString().ToLowerInvariant())" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Compile, test and package
         shell: powershell
         run: |
@@ -48,13 +59,12 @@ jobs:
         shell: powershell
         env:
           GH_TOKEN: ${{ github.token }}
-          IS_PRERELEASE: ${{ github.event_name == 'push' || inputs.prerelease }}
         run: |
           $published = @(gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases" --jq '.[].tag_name')
           if ($LASTEXITCODE -ne 0) { throw 'Cannot verify existing release history; publishing stopped.' }
           if ($published -contains $env:RELEASE_TAG) { throw 'This version was already published. Prepare a new version instead of overwriting history.' }
           $version = $env:RELEASE_TAG.Substring(1)
           $flags = @()
-          if ($env:IS_PRERELEASE -eq 'true') { $flags += '--prerelease' }
+          if ($env:RELEASE_PREVIEW -eq 'true') { $flags += '--prerelease' }
           gh release create $env:RELEASE_TAG ./dist/* --target $env:GITHUB_SHA @flags --title "WirelessBatteryGuard $env:RELEASE_TAG" --notes-file "releases/$version.md"
           if ($LASTEXITCODE -ne 0) { throw 'Release creation failed; inspect for an existing tag/release before retrying.' }
