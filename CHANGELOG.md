@@ -5,6 +5,9 @@ Source preparation dates are not proof that a GitHub Release or tag exists; the 
 
 ## [Unreleased]
 
+### Hardware validation
+- Published v0.1.1 Xbox Wireless Controller / Xbox Wireless Adapter for Windows: battery read and power-off/reconnect spot checks verified. Charging transitions, continuous-process hot-plug behavior and a real 10% discharge trigger remain pending.
+
 ### Changed
 - Added an explicit publish-request file trigger so reviewed releases can be published through source control without requiring a manual browser workflow dispatch.
 

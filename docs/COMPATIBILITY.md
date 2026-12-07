@@ -9,9 +9,11 @@ Status refers to this project's implementation, not Logitech's general capabilit
 | Other `0x1004` percentage devices | Compatible HID++ 2.0 vendor collection | Protocol parser checks | Implemented, hardware testing needed |
 | `0x1000` level devices | Compatible HID++ 2.0 vendor collection | Protocol parser checks, including charging zero-is-unknown behavior | Implemented, hardware testing needed |
 | Other G HUB models | Local G HUB schema | Synthetic G502 / G915 multi-model cache | Generic parser only; model hardware testing needed |
-| Xbox / Windows Gamepad | Windows Gaming Input | Original private tool previously read 70%; current release device was disconnected | Provider retained; current release validation pending |
+| Xbox Wireless Controller (one tested unit) / Windows Gamepad | Xbox Wireless Adapter for Windows | Published v0.1.1 ZIP tested on 2026-12-08: 70% coarse reading; powered-off scan reported no controller; reconnected scan returned 70%. Raw Windows report: Discharging, remaining/full 700/1000 | Battery read and power-off/reconnect spot checks verified; charging transitions and real 10% trigger pending |
 
-## Not supported in v0.1.0
+Xbox checks used separate one-time probe scans of the published executable. They verify current connection/battery reporting, not continuous-process hot-plug behavior or every Xbox controller model. The 70% value is a reported battery level, not a precise charge measurement.
+
+## Currently unsupported
 
 - No promise of universal LIGHTSPEED, Unifying, Bolt or Bluetooth compatibility. Only long-report vendor HID collections with supported battery features are queried. Other collections are left alone.
 - HID++ 1.0, `0x1001` voltage-only battery devices and devices without a percentage-capable `0x1004` / usable `0x1000` report.

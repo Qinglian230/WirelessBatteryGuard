@@ -46,7 +46,7 @@ Simulation uses the real alert policy with a separate in-memory state. It never 
 | Other HID++ `0x1004` devices exposing percentage | Implemented; model-by-model hardware testing needed |
 | HID++ `0x1000` battery level devices | Implemented; hardware testing needed; values may be coarse |
 | Other G HUB models using the same cache schema | Generic parser tested with synthetic multi-device data; hardware testing needed |
-| Xbox / Windows Gamepad | Implemented; release-specific hardware validation pending |
+| Xbox Wireless Controller / Xbox Wireless Adapter for Windows | v0.1.1 battery read and power-off/reconnect spot checks verified on one controller; other models and charging/real low-battery behavior need testing |
 | Voltage-only `0x1001`, HID++ 1.0, Centurion headsets, Options+ cache, standard Bluetooth BAS | Not supported |
 
 Charging status is respected when the direct provider supplies it. G HUB cache entries do **not** reliably provide connection/charging status, so these are shown as recent reports, not guaranteed live readings. Data older than 30 minutes is displayed but cannot trigger alerts. G HUB entries are model-level and cannot distinguish two physical units of the same model.
