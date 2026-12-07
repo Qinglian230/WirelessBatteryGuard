@@ -9,8 +9,8 @@ A small Windows tray app for wireless-device battery alerts. Logitech first, wit
 ## What it does
 
 - Discovers Logitech HID++ 2.0 devices through compatible vendor HID collections and receiver slots. Reads battery features `0x1004` and `0x1000` without needing G HUB.
-- Falls back to G HUB's local battery cache, discovering `battery/<model>/percentage` entries instead of hardcoding one mouse model.
-- Retains a Windows Gamepad / Xbox battery provider.
+- Reads battery reports from G HUB's local cache for models using the supported cache format.
+- Includes a Windows Gamepad / Xbox battery provider.
 - Alerts at 10% by default with a small translucent overlay: opaque text, no focus stealing, mouse click-through, and automatic dismissal after 10 seconds.
 - Plays one sound at the start of a low-battery episode. Five-minute follow-ups are silent. Missing/stale data does not re-arm the sound.
 - Lets you configure threshold, opacity, popup duration, sound, direct HID++, Xbox support and optional startup from the tray menu.
@@ -18,9 +18,9 @@ A small Windows tray app for wireless-device battery alerts. Logitech first, wit
 
 ## Download and run
 
-Download `WirelessBatteryGuard-<version>-win-x64.zip` from [Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases), extract it, and run `WirelessBatteryGuard.exe`. Keep `WirelessBatteryGuard.exe.config` next to the executable. If no release exists yet, build from source below.
+Download the Windows x64 ZIP from [Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases), extract it, and run `WirelessBatteryGuard.exe`. Keep `WirelessBatteryGuard.exe.config` next to the executable. No compiler or development tools are needed to run the downloaded app.
 
-Requirements: **Windows 10/11 x64, .NET Framework 4.8**. This release is unsigned. It is a classic WinForms application, not a .NET 8 application. No additional NuGet packages are used.
+Requirements: **Windows 10/11 x64, .NET Framework 4.8**. The app is unsigned.
 
 Look in the hidden system-tray icons for the app. Double-click its icon to see readings and source health. Startup is opt-in in Settings; keep the extracted directory in a stable location if you enable it.
 
@@ -41,13 +41,13 @@ Simulation uses the real alert policy with a separate in-memory state. It never 
 
 | Source | Status |
 | --- | --- |
-| G502 X PLUS / LIGHTSPEED / HID++ `0x1004` | Hardware-tested: live 58% battery reading |
+| G502 X PLUS / LIGHTSPEED / HID++ `0x1004` | Battery reading hardware-tested |
 | G502 X PLUS / G HUB cache | Hardware-tested: local battery entry parsed |
 | Other HID++ `0x1004` devices exposing percentage | Implemented; model-by-model hardware testing needed |
 | HID++ `0x1000` battery level devices | Implemented; hardware testing needed; values may be coarse |
 | Other G HUB models using the same cache schema | Generic parser tested with synthetic multi-device data; hardware testing needed |
-| Xbox / Windows Gamepad | Adapter retained from the original tool; release-specific hardware validation pending |
-| Voltage-only `0x1001`, HID++ 1.0, Centurion headsets, Options+ cache, standard Bluetooth BAS | Not implemented in v0.1.0 |
+| Xbox / Windows Gamepad | Implemented; release-specific hardware validation pending |
+| Voltage-only `0x1001`, HID++ 1.0, Centurion headsets, Options+ cache, standard Bluetooth BAS | Not supported |
 
 Charging status is respected when the direct provider supplies it. G HUB cache entries do **not** reliably provide connection/charging status, so these are shown as recent reports, not guaranteed live readings. Data older than 30 minutes is displayed but cannot trigger alerts. G HUB entries are model-level and cannot distinguish two physical units of the same model.
 
@@ -81,9 +81,9 @@ HID++ queries use an application software ID and correlate slot, feature and com
 
 This project uses protocol descriptions from [Logitech's HID++ documentation](https://github.com/Logitech/cpg-docs/tree/master/hidpp20), and battery-field behavior documented by the [Linux HID++ driver](https://github.com/torvalds/linux/blob/master/drivers/hid/hid-logitech-hidpp.c). The implementation is original; no third-party driver source is bundled. See [architecture](docs/ARCHITECTURE.md).
 
-## Development and releases
+## Version history and contributing
 
-GitHub Actions builds and runs the checks on Windows. [CHANGELOG](CHANGELOG.md) keeps the cumulative history, and `releases/<version>.md` keeps each version's notes. `VERSION` controls executable and package versions. The **Publish version** workflow creates a separate GitHub Release with its ZIP, checksum and source tag, and refuses to overwrite an existing version. See [release instructions](docs/RELEASING.md).
+[CHANGELOG](CHANGELOG.md) lists changes by version. [Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases) provides version-specific downloads, checksums and release notes. Developer guidelines are in [CONTRIBUTING](CONTRIBUTING.md); maintainers can refer to the [release guide](docs/RELEASING.md).
 
 Help expand the verified device list by reporting your exact model, connection and source. See the device compatibility issue template; do not attach raw databases, serial numbers, full device paths or account information.
 

@@ -7,8 +7,8 @@ Windows 無線裝置低電量提醒工具，先從 Logitech 開始，保留可�
 ## 功能
 
 - 直接查詢支援 HID++ 2.0 電池功能 `0x1004`／`0x1000` 的 Logitech 裝置，這條讀取方式不需要 G HUB。
-- G HUB 備援會自動辨識多款裝置的 `battery/<型號>/percentage` 欄位，不再只認得 G502 X PLUS。
-- 保留 Xbox／Windows 搖桿的電量讀取。
+- 讀取 G HUB 本機快取中符合支援格式的裝置電量。
+- 提供 Xbox／Windows 搖桿的電量讀取來源。
 - 預設剩 10% 時通知：右上角小型半透明底色、清楚白字、不搶操作焦點、滑鼠可點穿，10 秒自動消失。
 - 同一段低電量期間只有第一次響一聲；每 5 分鐘的後續提醒無聲。斷線或資料失效不會重新啟用音效。
 - 系統匣「設定」可調整門檻、不透明度、顯示時間、音效及登入啟動。
@@ -16,9 +16,9 @@ Windows 無線裝置低電量提醒工具，先從 Logitech 開始，保留可�
 
 ## 下載與執行
 
-從 [Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases) 下載 Windows x64 ZIP、解壓縮後執行 `WirelessBatteryGuard.exe`，旁邊保留 `.exe.config`。如果尚無版本，請使用原始碼建置。
+從 [Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases) 下載 Windows x64 ZIP，解壓縮後執行 `WirelessBatteryGuard.exe`，旁邊保留 `.exe.config`。使用下載版不需要編譯器或開發工具。
 
-需要 Windows 10/11 x64 與 .NET Framework 4.8；不是 .NET 8 程式。目前執行檔沒有數位簽章。
+需要 Windows 10/11 x64 與 .NET Framework 4.8。目前執行檔沒有數位簽章。
 
 圖示可能在工作列右下角的隱藏圖示中，雙擊可查看裝置電量及資料來源。登入啟動預設不勾選，啟用後請保留程式所在位置。遊戲獨佔全螢幕可能蓋住通知；想看到提示時使用無邊框全螢幕。聲音依 Windows 音量與播放裝置而定。
 
@@ -37,10 +37,10 @@ Windows 無線裝置低電量提醒工具，先從 Logitech 開始，保留可�
 
 ## 實測與限制
 
-- **G502 X PLUS＋LIGHTSPEED**：本機已直接從 HID++ `0x1004` 讀到 58%，G HUB 備援也已實測。
+- **G502 X PLUS＋LIGHTSPEED**：HID++ `0x1004` 直接電量讀取與 G HUB 快取讀取均已實測。
 - 其他 HID++ `0x1004`、`0x1000` 型號：程式已實作協定，仍需要各型號實測。`0x1000` 可能只有粗略等級。
 - 其他 G HUB 型號：已用多裝置模擬資料驗證通用解析，仍需要實機驗證。
-- Xbox／Windows 搖桿：沿用原工具使用的介面，此公開版本仍待搖桿實測。
+- Xbox／Windows 搖桿：已實作讀取來源，此公開版本仍待實機驗證。
 - 電壓型 `0x1001`、HID++ 1.0、Centurion 耳機、Options+ 快取、標準藍牙電池服務：這版尚未支援。
 
 G HUB 快取不一定能確認目前是否連線或充電；只視為「最近回報」。超過 30 分鐘的資料仍可顯示，但不觸發通知。G HUB 的型號欄位無法區分兩台同型號實體裝置。直接 HID++ 有提供充電狀態時，充電期間不提醒。
@@ -58,16 +58,12 @@ G HUB 快取不一定能確認目前是否連線或充電；只視為「最近�
 
 設定與最近狀態儲存在 `%LOCALAPPDATA%\WirelessBatteryGuard`。取消自動啟動：系統匣「設定」取消勾選；退出後即可移除程式資料夾。若要清除個人設定，可自行刪除上述 LocalAppData 資料夾。
 
-## 版本紀錄與發布
+## 版本紀錄與參與開發
 
-- [CHANGELOG.md](CHANGELOG.md)：所有版本的累積更新紀錄，尚未發布的變更放在 Unreleased。
-- `releases/版本號.md`：每一版各自的更新說明，舊版不覆寫。
-- [GitHub Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases)：正式發布後，每版都有獨立 ZIP、SHA-256 校驗碼及對應程式碼標籤。
-- `VERSION` 統一管理版本號，避免程式顯示版本與下載檔名不一致。
+- [CHANGELOG.md](CHANGELOG.md)：各版本更新紀錄。
+- [GitHub Releases](https://github.com/Qinglian230/WirelessBatteryGuard/releases)：各版本 ZIP、SHA-256 校驗碼、更新說明與對應程式碼。
 
-下次先準備實際更新內容，執行 `prepare-release.ps1 -Version 0.1.2 -NotesFile 更新說明檔路徑`，檢查並建置。再執行 `request-release.ps1`，將產生的 `releases/publish-request.json` 提交並推送到 main，GitHub 就會建置、測試並發布下載。也可用 **Actions → Publish version → Run workflow**。流程會拒絕覆寫已發布版本；舊版仍可從 Releases 查閱與下載。
-
-目前 0.1.0 紀錄的是原始碼預覽版，需成功執行發布流程後，才會有 GitHub Release 下載。完整步驟見 [發布說明](docs/RELEASING.md)。
+開發參與方式見 [CONTRIBUTING.md](CONTRIBUTING.md)；版本維護與發布步驟見 [發布指南](docs/RELEASING.md)。
 
 ## 協助測試
 
