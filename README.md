@@ -4,7 +4,7 @@ A small Windows tray app for wireless-device battery alerts. Logitech first, wit
 
 [繁體中文說明](README.zh-TW.md) · [Compatibility](docs/COMPATIBILITY.md) · [Contributing](CONTRIBUTING.md)
 
-**Early preview (v0.1.1): this is not universal Logitech support.** Only the device/transport combinations listed as tested have been verified on hardware.
+**Early preview (v0.1.2): this is not universal Logitech support.** Only the device/transport combinations listed as tested have been verified on hardware.
 
 ## What it does
 

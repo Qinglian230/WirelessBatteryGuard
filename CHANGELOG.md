@@ -5,24 +5,34 @@ Source preparation dates are not proof that a GitHub Release or tag exists; the 
 
 ## [Unreleased]
 
-### Hardware validation
-- Published v0.1.1 Xbox Wireless Controller / Xbox Wireless Adapter for Windows: battery read and power-off/reconnect spot checks verified. Charging transitions, continuous-process hot-plug behavior and a real 10% discharge trigger remain pending.
+## [0.1.2] - 2026-12-09
 
 ### Added
-- PerMonitorV2 DPI awareness and DPI-scaled layered popup rendering through the existing csc.exe build.
-- Regression coverage for atomic saves, consent-based recovery, settings transactions, endpoint isolation, resource ownership and DPI scaling.
-- Contributor instructions in AGENTS.md.
-
-### Fixed
-- Atomic settings persistence and opt-in backup/default recovery for damaged settings.
-- Failed saves no longer modify active settings; unexpected HID endpoint failures no longer abort other endpoints.
-- Probe error reports resolve absolute output paths consistently; status forms dispose their fonts.
+- PerMonitorV2 DPI awareness through app.config and an embedded Windows compatibility manifest, using the existing built-in csc.exe build. Layered popup geometry and text rendering now scale with the monitor DPI.
+- Regression tests for atomic settings writes, damaged-settings detection and consent-based recovery, failed-save isolation, HID endpoint failures, probe paths, font disposal and DPI scaling.
+- AGENTS.md with build/test commands, C# formatting rules, dependency/privacy constraints and required tests for alert-logic changes.
 
 ### Changed
-- Standardized source/test formatting, extracted monitoring/settings helpers and named protocol constants.
-- Documented WinRT gamepad discovery initialization and preserved Xbox Idle alert suppression.
-- Documented recovery and DPI architecture; retained full HID++ slot scans without caching.
-- Added an explicit publish-request file trigger so reviewed releases can be published through source control without requiring a manual browser workflow dispatch.
+- Standardized src/ and tests/ formatting; split monitoring, settings validation and settings-form save logic into readable helpers; named HID protocol IDs, deadlines and slot constants.
+- Documented the required WinRT GamepadAdded subscription and preserved the existing Xbox non-Discharging/Idle alert-suppression mapping.
+- Updated architecture documentation for settings transactions, recovery, endpoint isolation and DPI rendering. HID++ still scans every slot on every poll; no slot cache is implemented.
+- Added an explicit publish-request file trigger so reviewed releases can be published through source control without a manual browser workflow dispatch.
+
+### Fixed
+- Settings saves flush a same-directory temporary file before File.Replace, or File.Move for a new target.
+- Damaged settings now offer explicit consent to back up the original as settings.json.bad-<timestamp>-<unique suffix> and start with defaults. Refusal or backup failure preserves the original file.
+- Settings-form saves validate and persist a copy before applying it to active settings, preventing partial in-memory changes on save failure.
+- Unexpected HID endpoint exceptions are isolated so other endpoints can still be read; diagnostics omit HID paths and private exception messages.
+- Probe failure reports resolve output paths with Path.GetFullPath, matching successful reports.
+- Status-form fonts are disposed with their owning form.
+
+### Validation and limitations
+- Local automated validation passed: 66 application checks and 6 version-history checks. Alert thresholds, +2% hysteresis, first-sound/silent-follow-up behavior, stale/charging suppression and disconnect sound state are preserved.
+- DPI geometry and bitmap-font scaling passed automated checks only. High-DPI appearance, mixed-DPI monitor transitions, focus/click-through behavior and fullscreen-game overlays still need physical display testing for v0.1.2.
+- Atomic-save tests cover replacement and locked-file failures; no actual power-loss test was performed. Recovery consent and failed-save transactions use isolated test fixtures rather than the user's settings.
+- No HID slot cache was implemented. Full scanning is unchanged; any future cache needs bounded full rescans and pairing/reconnect/wake-up hardware validation.
+- Published v0.1.1 Xbox Wireless Controller / Xbox Wireless Adapter for Windows: battery read and power-off/reconnect spot checks verified. These are v0.1.1 results, not v0.1.2 hardware validation. Charging transitions, continuous-process hot-plug behavior and a real 10% discharge trigger remain pending.
+- Earlier G502 X PLUS LIGHTSPEED direct HID++/G HUB checks are historical results; v0.1.2 has not been revalidated on hardware. Other models and protocols remain unverified. Preview build; no digital signature.
 
 ## [0.1.1] - 2026-12-07
 

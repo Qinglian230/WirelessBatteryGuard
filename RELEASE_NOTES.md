@@ -4,6 +4,7 @@ Release notes are now stored separately for each version under [releases/](relea
 
 - [v0.1.0 source preview notes](releases/0.1.0.md)
 - [v0.1.1 simulation and version-history notes](releases/0.1.1.md)
+- [v0.1.2 reliability and DPI notes](releases/0.1.2.md)
 - [Complete changelog](CHANGELOG.md)
 - [Preparing and publishing versions](docs/RELEASING.md)
 
