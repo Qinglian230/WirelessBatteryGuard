@@ -112,6 +112,7 @@ class GuardTests
             simulationSettings.ThresholdPercent = 20;
             Check(snapshot.Run(15, false, false, false).Count == 0 && simulationSettings.ThresholdPercent == 20, "simulation snapshots threshold without mutating user settings");
             RobustnessChecks.Run(Check);
+            MaintenanceChecks.Run(Check);
             Console.WriteLine("All " + passed + " checks passed.");
         }
         catch (Exception ex)

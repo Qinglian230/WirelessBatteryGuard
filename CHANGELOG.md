@@ -8,7 +8,20 @@ Source preparation dates are not proof that a GitHub Release or tag exists; the 
 ### Hardware validation
 - Published v0.1.1 Xbox Wireless Controller / Xbox Wireless Adapter for Windows: battery read and power-off/reconnect spot checks verified. Charging transitions, continuous-process hot-plug behavior and a real 10% discharge trigger remain pending.
 
+### Added
+- PerMonitorV2 DPI awareness and DPI-scaled layered popup rendering through the existing csc.exe build.
+- Regression coverage for atomic saves, consent-based recovery, settings transactions, endpoint isolation, resource ownership and DPI scaling.
+- Contributor instructions in AGENTS.md.
+
+### Fixed
+- Atomic settings persistence and opt-in backup/default recovery for damaged settings.
+- Failed saves no longer modify active settings; unexpected HID endpoint failures no longer abort other endpoints.
+- Probe error reports resolve absolute output paths consistently; status forms dispose their fonts.
+
 ### Changed
+- Standardized source/test formatting, extracted monitoring/settings helpers and named protocol constants.
+- Documented WinRT gamepad discovery initialization and preserved Xbox Idle alert suppression.
+- Documented recovery and DPI architecture; retained full HID++ slot scans without caching.
 - Added an explicit publish-request file trigger so reviewed releases can be published through source control without requiring a manual browser workflow dispatch.
 
 ## [0.1.1] - 2026-12-07
