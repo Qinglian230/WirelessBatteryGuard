@@ -25,6 +25,7 @@ if(Test-Path -LiteralPath (Join-Path $metadataRoot 'Windows.Gaming.winmd')) {
     $refs+=$union.FullName
 }
 $compileArgs=@('/nologo','/utf8output','/codepage:65001','/warnaserror+','/optimize+','/platform:x64','/target:winexe',('/out:'+(Join-Path $buildOutput 'WirelessBatteryGuard.exe')))
+$compileArgs+=('/win32manifest:'+(Join-Path $projectRoot 'app.manifest'))
 $compileArgs+=$refs | ForEach-Object {'/r:'+$_}
 $compileArgs+=Get-ChildItem (Join-Path $projectRoot 'src\*.cs') | ForEach-Object FullName
 $compileArgs+=$generated

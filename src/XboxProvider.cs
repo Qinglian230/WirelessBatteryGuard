@@ -29,6 +29,9 @@ namespace WirelessBatteryGuard
                         continue;
                     }
 
+                    // Idle means zero charge rate, not physical charging. Preserve the existing
+                    // conservative suppression: only confirmed Discharging can notify. Changing
+                    // this mapping also changes AlertPolicy's episode/sound re-arm behavior.
                     result.Readings.Add(new BatteryReading { Id = "xbox:slot:" + i, Name = "Xbox / Windows 搖桿 " + i, Source = Name, Percent = 100.0 * report.RemainingCapacityInMilliwattHours.Value / report.FullChargeCapacityInMilliwattHours.Value, Charging = report.Status != BatteryStatus.Discharging, Coarse = true, ObservedUtc = DateTimeOffset.UtcNow });
                 }
 

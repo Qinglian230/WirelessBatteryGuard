@@ -20,6 +20,12 @@ namespace WirelessBatteryGuard
         private const byte FullyOpaque = 255;
         private const int LayeredWindowAlpha = 2;
         private const int MillisecondsPerSecond = 1000;
+        private const int LogicalDpi = 96;
+        private const int LogicalWidth = 380;
+        private const int LogicalHeight = 110;
+        private const int LogicalMargin = 16;
+        private int popupDpi = LogicalDpi;
+        private bool popupShown;
         internal string Heading;
         internal string Detail;
         int Alpha;
@@ -28,7 +34,8 @@ namespace WirelessBatteryGuard
             Heading = heading;
             Detail = detail;
             Alpha = settings.BackgroundAlpha;
-            Size = new System.Drawing.Size(380, 110);
+            AutoScaleMode = AutoScaleMode.None;
+            Size = ScaledSize(LogicalDpi);
             StartPosition = FormStartPosition.Manual;
             var area = Screen.PrimaryScreen.WorkingArea;
             Location = new System.Drawing.Point(area.Right - Width - 16, area.Top + 16);
@@ -106,10 +113,50 @@ namespace WirelessBatteryGuard
         static extern bool DeleteDC(IntPtr dc);
         [DllImport("user32.dll", SetLastError = true)]
         static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dest, ref Point pos, ref NativeSize size, IntPtr src, ref Point source, int key, ref Blend blend, int flags);
+        internal static System.Drawing.Size ScaledSize(int dpi)
+        {
+            return new System.Drawing.Size(Scale(LogicalWidth, dpi), Scale(LogicalHeight, dpi));
+        }
+
+        private static int Scale(int value, int dpi)
+        {
+            return (int)Math.Round(value * (double)dpi / LogicalDpi, MidpointRounding.AwayFromZero);
+        }
+
+        private void ApplyDpi(int dpi, Rectangle workArea)
+        {
+            popupDpi = dpi;
+            Size = ScaledSize(dpi);
+            int margin = Scale(LogicalMargin, dpi);
+            Location = new System.Drawing.Point(workArea.Right - Width - margin, workArea.Top + margin);
+        }
+
         protected override void OnShown(EventArgs e)
+        {
+            ApplyDpi(DeviceDpi, Screen.FromControl(this).WorkingArea);
+            RenderPopup();
+            popupShown = true;
+            base.OnShown(e);
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            // The layered bitmap owns its scaling; prevent WinForms from scaling it twice.
+            e.Cancel = true;
+            base.OnDpiChanged(e);
+            ApplyDpi(e.DeviceDpiNew, Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
+            if (popupShown)
+            {
+                RenderPopup();
+            }
+        }
+
+        private void RenderPopup()
         {
             using (Bitmap bitmap = new Bitmap(Width, Height, PixelFormat.Format32bppArgb))
             {
+                // Point-sized fonts scale with bitmap DPI; coordinates scale separately.
+                bitmap.SetResolution(popupDpi, popupDpi);
                 using (Graphics g = Graphics.FromImage(bitmap))
                 {
                     g.Clear(Color.Transparent);
@@ -122,17 +169,17 @@ namespace WirelessBatteryGuard
 
                     using (Brush accent = new SolidBrush(Color.FromArgb(255, 255, 95, 95)))
                     {
-                        g.FillRectangle(accent, 0, 0, 5, Height);
+                        g.FillRectangle(accent, 0, 0, Scale(5, popupDpi), Height);
                     }
 
                     using (Font title = new Font("Microsoft JhengHei", 16, FontStyle.Bold))
                     {
-                        g.DrawString(Heading, title, Brushes.White, new RectangleF(17, 10, Width - 30, 32));
+                        g.DrawString(Heading, title, Brushes.White, ScaledRectangle(17, 10, 350, 32));
                     }
 
                     using (Font text = new Font("Microsoft JhengHei", 10))
                     {
-                        g.DrawString(Detail, text, Brushes.White, new RectangleF(17, 47, Width - 30, 50));
+                        g.DrawString(Detail, text, Brushes.White, ScaledRectangle(17, 47, 350, 50));
                     }
                 }
 
@@ -166,7 +213,12 @@ namespace WirelessBatteryGuard
                 }
             }
 
-            base.OnShown(e);
+        }
+
+        private RectangleF ScaledRectangle(int x, int y, int width, int height)
+        {
+            float factor = popupDpi / (float)LogicalDpi;
+            return new RectangleF(x * factor, y * factor, width * factor, height * factor);
         }
 
         protected override bool ShowWithoutActivation
