@@ -115,26 +115,35 @@ namespace WirelessBatteryGuard
 
         public static Settings Load()
         {
-            if (!File.Exists(FilePath))
-            {
-                return new Settings();
-            }
-
-            var settings = new JavaScriptSerializer().Deserialize<Settings>(File.ReadAllText(FilePath));
-            if (settings == null)
-            {
-                throw new ArgumentException("設定檔無效。");
-            }
-
-            settings.Validate();
-            return settings;
+            return SettingsStorage.Load(FilePath);
         }
 
         public void Save()
         {
-            Validate();
-            Directory.CreateDirectory(DataDirectory);
-            File.WriteAllText(FilePath, new JavaScriptSerializer().Serialize(this));
+            SettingsStorage.Save(FilePath, this);
+        }
+
+        internal Settings Copy()
+        {
+            // All persisted properties are value types. Copying retains future value-type settings too.
+            return (Settings)MemberwiseClone();
+        }
+
+        internal void SaveAndApply(Settings candidate, Action<Settings> save)
+        {
+            candidate.Validate();
+            save(candidate);
+
+            // The shared object is updated only after persistence succeeds.
+            ThresholdPercent = candidate.ThresholdPercent;
+            PollSeconds = candidate.PollSeconds;
+            ReminderMinutes = candidate.ReminderMinutes;
+            FreshnessMinutes = candidate.FreshnessMinutes;
+            PopupSeconds = candidate.PopupSeconds;
+            BackgroundAlpha = candidate.BackgroundAlpha;
+            SoundEnabled = candidate.SoundEnabled;
+            DirectHidEnabled = candidate.DirectHidEnabled;
+            XboxEnabled = candidate.XboxEnabled;
         }
     }
 

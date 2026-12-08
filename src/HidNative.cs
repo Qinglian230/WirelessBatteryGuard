@@ -210,7 +210,12 @@ namespace WirelessBatteryGuard
         }
     }
 
-    internal sealed class HidTransport : IDisposable
+    internal interface IHidTransport : IDisposable
+    {
+        byte[] Request(byte slot, byte feature, byte function, params byte[] payload);
+    }
+
+    internal sealed class HidTransport : IHidTransport
     {
         private const int RequestTimeoutMilliseconds = 350;
         readonly FileStream stream;
@@ -236,7 +241,7 @@ namespace WirelessBatteryGuard
             }
         }
 
-        internal byte[] Request(byte slot, byte feature, byte function, params byte[] payload)
+        public byte[] Request(byte slot, byte feature, byte function, params byte[] payload)
         {
             return RequestAsync(slot, feature, function, payload).GetAwaiter().GetResult();
         }

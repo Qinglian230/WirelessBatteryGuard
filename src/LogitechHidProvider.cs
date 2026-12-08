@@ -108,6 +108,20 @@ namespace WirelessBatteryGuard
             6,
             HidProtocol.ReceiverSlot
         };
+        private readonly Func<List<HidEndpoint>> enumerateEndpoints;
+        private readonly Func<HidEndpoint, IHidTransport> openTransport;
+
+        public LogitechHidProvider()
+            : this(HidNative.Enumerate, endpoint => new HidTransport(endpoint))
+        {
+        }
+
+        internal LogitechHidProvider(Func<List<HidEndpoint>> enumerateEndpoints,
+            Func<HidEndpoint, IHidTransport> openTransport)
+        {
+            this.enumerateEndpoints = enumerateEndpoints;
+            this.openTransport = openTransport;
+        }
         public string Name
         {
             get
@@ -124,7 +138,7 @@ namespace WirelessBatteryGuard
             try
             {
                 var seen = new HashSet<string>();
-                foreach (var endpoint in HidNative.Enumerate())
+                foreach (var endpoint in enumerateEndpoints())
                 {
                     // One long-report collection per physical HID path; timeout bounded per slot.
                     if (!seen.Add(endpoint.Path))
@@ -133,66 +147,75 @@ namespace WirelessBatteryGuard
                     }
 
                     endpoints++;
-                    foreach (byte slot in DeviceSlots)
+                    try
                     {
-                        try
+                        foreach (byte slot in DeviceSlots)
                         {
-                            using (var transport = new HidTransport(endpoint))
+                            try
                             {
-                                var ping = transport.Request(slot, RootFeatureIndex, GetProtocolVersionFunction, 0, 0, PingMarker);
-                                if (ping == null || ping.Length < 3 || ping[0] < MinimumProtocolMajor || ping[0] == HidProtocol.LegacyError || ping[2] != PingMarker)
+                                using (var transport = openTransport(endpoint))
                                 {
-                                    continue;
-                                }
+                                    var ping = transport.Request(slot, RootFeatureIndex, GetProtocolVersionFunction, 0, 0, PingMarker);
+                                    if (ping == null || ping.Length < 3 || ping[0] < MinimumProtocolMajor || ping[0] == HidProtocol.LegacyError || ping[2] != PingMarker)
+                                    {
+                                        continue;
+                                    }
 
-                                responding++;
-                                int feature = HidProtocol.UnifiedBatteryFeature;
-                                byte index = FindFeature(transport, slot, feature);
-                                bool percent = true;
-                                if (index != 0)
-                                {
-                                    var caps = transport.Request(slot, index, GetCapabilitiesFunction);
-                                    percent = caps != null && caps.Length >= 2 && (caps[1] & StateOfChargeCapability) != 0;
-                                }
+                                    responding++;
+                                    int feature = HidProtocol.UnifiedBatteryFeature;
+                                    byte index = FindFeature(transport, slot, feature);
+                                    bool percent = true;
+                                    if (index != 0)
+                                    {
+                                        var caps = transport.Request(slot, index, GetCapabilitiesFunction);
+                                        percent = caps != null && caps.Length >= 2 && (caps[1] & StateOfChargeCapability) != 0;
+                                    }
 
-                                if (index == 0 || !percent)
-                                {
-                                    feature = HidProtocol.BatteryLevelFeature;
-                                    index = FindFeature(transport, slot, feature);
-                                }
+                                    if (index == 0 || !percent)
+                                    {
+                                        feature = HidProtocol.BatteryLevelFeature;
+                                        index = FindFeature(transport, slot, feature);
+                                    }
 
-                                if (index == 0)
-                                {
-                                    byte voltage = FindFeature(transport, slot, HidProtocol.BatteryVoltageFeature);
-                                    result.Notes.Add("HID++ PID " + endpoint.ProductId.ToString("X4") + " slot " + slot + "：無百分比電池功能；電壓功能 index=" + voltage + "。");
-                                    continue;
-                                }
+                                    if (index == 0)
+                                    {
+                                        byte voltage = FindFeature(transport, slot, HidProtocol.BatteryVoltageFeature);
+                                        result.Notes.Add("HID++ PID " + endpoint.ProductId.ToString("X4") + " slot " + slot + "：無百分比電池功能；電壓功能 index=" + voltage + "。");
+                                        continue;
+                                    }
 
-                                var payload = transport.Request(slot, index, feature == HidProtocol.UnifiedBatteryFeature ? GetUnifiedBatteryStatusFunction : GetBatteryLevelFunction);
-                                var reading = HidProtocol.ParseBattery(feature, payload, percent, DateTimeOffset.UtcNow);
-                                if (reading == null)
-                                {
-                                    continue;
-                                }
+                                    var payload = transport.Request(slot, index, feature == HidProtocol.UnifiedBatteryFeature ? GetUnifiedBatteryStatusFunction : GetBatteryLevelFunction);
+                                    var reading = HidProtocol.ParseBattery(feature, payload, percent, DateTimeOffset.UtcNow);
+                                    if (reading == null)
+                                    {
+                                        continue;
+                                    }
 
-                                reading.Name = ReadName(transport, slot, endpoint.Product);
-                                using (var sha = SHA256.Create())
-                                {
-                                    reading.Id = "hidpp:" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(endpoint.Path.ToLowerInvariant()))).Replace("-", "").Substring(0, IdentityHashCharacters) + ":" + slot;
-                                }
+                                    reading.Name = ReadName(transport, slot, endpoint.Product);
+                                    using (var sha = SHA256.Create())
+                                    {
+                                        reading.Id = "hidpp:" + BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(endpoint.Path.ToLowerInvariant()))).Replace("-", "").Substring(0, IdentityHashCharacters) + ":" + slot;
+                                    }
 
-                                result.Readings.Add(reading);
+                                    result.Readings.Add(reading);
+                                }
+                            }
+                            catch (TimeoutException)
+                            {
+                            }
+                            catch (System.IO.IOException)
+                            {
+                            }
+                            catch (UnauthorizedAccessException)
+                            {
                             }
                         }
-                        catch (TimeoutException)
-                        {
-                        }
-                        catch (System.IO.IOException)
-                        {
-                        }
-                        catch (UnauthorizedAccessException)
-                        {
-                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        // Exception messages can contain HID paths. Record only a non-identifying type/PID.
+                        result.Notes.Add("HID++ PID " + endpoint.ProductId.ToString("X4")
+                            + "：介面讀取失敗（" + ex.GetType().Name + "）。");
                     }
                 }
 
@@ -200,19 +223,20 @@ namespace WirelessBatteryGuard
             }
             catch (Exception ex)
             {
-                result.Notes.Add("HID++：" + ex.Message);
+                // Enumeration failures must not expose device paths through exception messages.
+                result.Notes.Add("HID++：" + ex.GetType().Name + "。");
             }
 
             return result;
         }
 
-        static byte FindFeature(HidTransport transport, byte slot, int feature)
+        static byte FindFeature(IHidTransport transport, byte slot, int feature)
         {
             var reply = transport.Request(slot, RootFeatureIndex, GetFeatureFunction, (byte)(feature >> FeatureIdByteShift), (byte)feature);
             return reply != null && reply.Length > 0 ? reply[0] : (byte)0;
         }
 
-        static string ReadName(HidTransport transport, byte slot, string fallback)
+        static string ReadName(IHidTransport transport, byte slot, string fallback)
         {
             try
             {

@@ -27,7 +27,10 @@ namespace WirelessBatteryGuard
             Settings settings;
             try
             {
-                settings = Settings.Load();
+                if (!SettingsStorage.TryLoad(Settings.FilePath, ConfirmSettingsBackup, out settings))
+                {
+                    return;
+                }
             }
             catch (Exception ex)
             {
@@ -84,6 +87,15 @@ namespace WirelessBatteryGuard
                     Application.Run(context);
                 }
             }
+        }
+
+        private static bool ConfirmSettingsBackup(Exception error)
+        {
+            string message = "設定檔無法載入：" + error.Message
+                + "\n\n是否備份損毀的檔案（改名為 settings.json.bad-時間戳），並使用預設值啟動？"
+                + "\n原檔只會在同意後備份，不會直接覆寫。";
+            return MessageBox.Show(message, "WirelessBatteryGuard", MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
         }
 
         internal static NotificationPopup CreateTestPopup(List<AlertDecision> decisions, Settings settings)
@@ -206,12 +218,7 @@ namespace WirelessBatteryGuard
                 };
                 if (probe)
                 {
-                    int output = Array.IndexOf(args, "--output");
-                    if (output >= 0 && output + 1 < args.Length)
-                    {
-                        File.WriteAllText(args[output + 1], "ERROR: " + ex.Message);
-                    }
-
+                    WriteProbeReport("ERROR: " + ex.Message);
                     ExitThread();
                 }
             }
@@ -272,11 +279,19 @@ namespace WirelessBatteryGuard
 
         private void WriteProbeReport(string report)
         {
-            int output = Array.IndexOf(args, "--output");
-            if (output >= 0 && output + 1 < args.Length)
+            string path = ProbeOutputPath(args);
+            if (path != null)
             {
-                File.WriteAllText(Path.GetFullPath(args[output + 1]), report);
+                File.WriteAllText(path, report);
             }
+        }
+
+        internal static string ProbeOutputPath(string[] arguments)
+        {
+            int output = Array.IndexOf(arguments, "--output");
+            return output >= 0 && output + 1 < arguments.Length
+                ? Path.GetFullPath(arguments[output + 1])
+                : null;
         }
 
         private void EvaluateAndShowAlerts()
@@ -320,6 +335,12 @@ namespace WirelessBatteryGuard
 
         void ShowStatus()
         {
+            var form = CreateStatusForm();
+            form.Show();
+        }
+
+        internal Form CreateStatusForm()
+        {
             var form = new Form
             {
                 Text = "WirelessBatteryGuard · 裝置電量",
@@ -327,6 +348,7 @@ namespace WirelessBatteryGuard
                 Height = 420,
                 StartPosition = FormStartPosition.CenterScreen
             };
+            var statusFont = new System.Drawing.Font("Microsoft JhengHei", 11);
             var text = new TextBox
             {
                 Multiline = true,
@@ -334,10 +356,15 @@ namespace WirelessBatteryGuard
                 Dock = DockStyle.Fill,
                 ScrollBars = ScrollBars.Both,
                 Text = BuildReport(),
-                Font = new System.Drawing.Font("Microsoft JhengHei", 11)
+                Font = statusFont
             };
             form.Controls.Add(text);
-            form.Show();
+            // Closing a modeless WinForms form disposes it; also cover explicit Dispose().
+            form.Disposed += delegate
+            {
+                statusFont.Dispose();
+            };
+            return form;
         }
 
         void ShowSimulation()
@@ -457,8 +484,10 @@ namespace WirelessBatteryGuard
         {
             try
             {
-                ApplyControlValues(settings, threshold, duration, alpha, repeat, sound, direct, xbox);
-                settings.Save();
+                var candidate = settings.Copy();
+                ApplyControlValues(candidate, threshold, duration, alpha, repeat, sound, direct, xbox);
+                settings.SaveAndApply(candidate, value => value.Save());
+                // Keep the startup registry update in its original position after persistence.
                 SaveStartupSetting(start.Checked);
                 Close();
             }
